@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SOC Analyst Phishing Email Investigation Dashboard — MITRE ATT&CK, Threat Intel, Kill Chain">
+    <title>Phishing Email Investigation Dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <h1>🛡️ PhishIntel</h1>
+            <p class="subtitle">SOC Analyst Workbench — Real-time Phishing Investigation</p>
+        </div>
+        <div class="header-right">
+            <div class="header-stats" id="header-stats" style="display:none">
+                <div class="hstat"><span class="hstat-val" id="hstat-iocs">0</span><span class="hstat-lbl">IOCs</span></div>
+                <div class="hstat-divider"></div>
+                <div class="hstat"><span class="hstat-val" id="hstat-indicators">0</span><span class="hstat-lbl">Indicators</span></div>
+                <div class="hstat-divider"></div>
+                <div class="hstat"><span class="hstat-val" id="hstat-score" style="color:var(--cyan)">—</span><span class="hstat-lbl">Risk Score</span></div>
+                <div class="hstat-divider"></div>
+                <div class="hstat"><span class="hstat-val" id="hstat-mitre">0</span><span class="hstat-lbl">ATT&CK TTPs</span></div>
+            </div>
+            <div class="header-status">
+                <span style="color:var(--text-dim);font-size:0.8rem;" id="api-status">APIs Ready</span>
+                <div class="status-dot"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+
+        <!-- Upload Section -->
+        <section class="upload-section" id="upload-section">
+            <div class="upload-hero">
+                <h2 class="upload-title">Email Threat Analysis</h2>
+                <p class="upload-desc">Upload a suspicious <code>.eml</code> file for a full automated investigation — header analysis, threat intelligence lookups, MITRE ATT&CK mapping, and an actionable verdict.</p>
+            </div>
+            <div class="upload-card" id="drop-zone">
+                <div class="upload-icon">📧</div>
+                <h3>Drop .eml File Here</h3>
+                <p>or use the buttons below</p>
+                <input type="file" id="file-input" accept=".eml">
+            </div>
+            <div class="upload-actions">
+                <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">
+                    📂 Browse Files
+                </button>
+                <button class="btn btn-secondary" onclick="useSampleEmail()">
+                    🧪 Load Sample Phishing Email
+                </button>
+            </div>
+            <div class="upload-features">
+                <div class="feature-pill">🔍 Header Forensics</div>
+                <div class="feature-pill">🌐 VirusTotal &amp; AbuseIPDB</div>
+                <div class="feature-pill">⛓️ Kill Chain Mapping</div>
+                <div class="feature-pill">🛡️ MITRE ATT&amp;CK</div>
+                <div class="feature-pill">📋 Defanged IOC Export</div>
+            </div>
+        </section>
+
+        <!-- Progress Section -->
+        <section class="progress-section" id="progress-section">
+            <div class="progress-card">
+                <div class="progress-title">🔬 Investigation In Progress</div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-text">
+                    <span id="progress-step">Initialising...</span>
+                    <span id="progress-pct">0%</span>
+                </div>
+                <div class="progress-steps" id="progress-steps">
+                    <div class="pstep" id="pstep-parse">📋 Parse Headers</div>
+                    <div class="pstep" id="pstep-ioc">🔗 Extract IOCs</div>
+                    <div class="pstep" id="pstep-ti">🌐 Threat Intel</div>
+                    <div class="pstep" id="pstep-kc">⛓️ Kill Chain</div>
+                    <div class="pstep" id="pstep-mitre">🛡️ ATT&amp;CK</div>
+                    <div class="pstep" id="pstep-verdict">⚖️ Verdict</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Investigation Results -->
+        <section class="investigation" id="investigation">
+
+            <!-- Toolbar -->
+            <div class="toolbar" id="toolbar">
+                <div class="toolbar-left">
+                    <span id="toolbar-verdict-badge"></span>
+                    <span id="toolbar-score-badge"></span>
+                </div>
+                <div class="toolbar-right">
+                    <button class="btn btn-secondary btn-sm" onclick="exportJSON()">⬇️ Export JSON Report</button>
+                    <button class="btn btn-secondary btn-sm" onclick="copyDefangedIOCs()">📋 Copy Defanged IOCs</button>
+                    <button class="btn btn-secondary btn-sm" onclick="resetDashboard()">🔄 New Investigation</button>
+                </div>
+            </div>
+
+            <!-- 1. Email Overview -->
+            <div class="panel" id="panel-overview" style="animation-delay:0.05s">
+                <div class="panel-header" onclick="togglePanel('overview')">
+                    <span class="panel-title"><span class="icon">📋</span> Email Overview</span>
+                    <span class="panel-toggle" id="toggle-overview">▼</span>
+                </div>
+                <div class="panel-body" id="body-overview"></div>
+            </div>
+
+            <!-- 2. Authentication -->
+            <div class="panel" id="panel-auth" style="animation-delay:0.1s">
+                <div class="panel-header" onclick="togglePanel('auth')">
+                    <span class="panel-title"><span class="icon">🔐</span> Email Authentication (SPF / DKIM / DMARC)</span>
+                    <span class="panel-toggle" id="toggle-auth">▼</span>
+                </div>
+                <div class="panel-body" id="body-auth"></div>
+            </div>
+
+            <!-- 3. Mail Path -->
+            <div class="panel" id="panel-headers" style="animation-delay:0.15s">
+                <div class="panel-header" onclick="togglePanel('headers')">
+                    <span class="panel-title"><span class="icon">📡</span> Mail Path (Received Headers)</span>
+                    <span class="panel-toggle" id="toggle-headers">▼</span>
+                </div>
+                <div class="panel-body" id="body-headers"></div>
+            </div>
+
+            <!-- 4. Suspicious Indicators -->
+            <div class="panel" id="panel-indicators" style="animation-delay:0.2s">
+                <div class="panel-header" onclick="togglePanel('indicators')">
+                    <span class="panel-title"><span class="icon">⚠️</span> Suspicious Indicators</span>
+                    <span class="panel-badge" id="badge-indicators"></span>
+                    <span class="panel-toggle" id="toggle-indicators">▼</span>
+                </div>
+                <div class="panel-body" id="body-indicators"></div>
+            </div>
+
+            <!-- 5. Extracted IOCs -->
+            <div class="panel" id="panel-iocs" style="animation-delay:0.25s">
+                <div class="panel-header" onclick="togglePanel('iocs')">
+                    <span class="panel-title"><span class="icon">🔗</span> Extracted IOCs (URLs &amp; Attachments)</span>
+                    <span class="panel-badge" id="badge-iocs"></span>
+                    <span class="panel-toggle" id="toggle-iocs">▼</span>
+                </div>
+                <div class="panel-body" id="body-iocs"></div>
+            </div>
+
+            <!-- 6. Threat Intelligence -->
+            <div class="panel" id="panel-threatintel" style="animation-delay:0.3s">
+                <div class="panel-header" onclick="togglePanel('threatintel')">
+                    <span class="panel-title"><span class="icon">🌐</span> Threat Intelligence (VirusTotal &amp; AbuseIPDB)</span>
+                    <span class="panel-toggle" id="toggle-threatintel">▼</span>
+                </div>
+                <div class="panel-body" id="body-threatintel"></div>
+            </div>
+
+            <!-- 7. Kill Chain -->
+            <div class="panel" id="panel-killchain" style="animation-delay:0.35s">
+                <div class="panel-header" onclick="togglePanel('killchain')">
+                    <span class="panel-title"><span class="icon">⛓️</span> Cyber Kill Chain Mapping</span>
+                    <span class="panel-toggle" id="toggle-killchain">▼</span>
+                </div>
+                <div class="panel-body" id="body-killchain"></div>
+            </div>
+
+            <!-- 8. MITRE ATT&CK -->
+            <div class="panel" id="panel-mitre" style="animation-delay:0.4s">
+                <div class="panel-header" onclick="togglePanel('mitre')">
+                    <span class="panel-title"><span class="icon">🛡️</span> MITRE ATT&amp;CK Techniques</span>
+                    <span class="panel-badge" id="badge-mitre"></span>
+                    <span class="panel-toggle" id="toggle-mitre">▼</span>
+                </div>
+                <div class="panel-body" id="body-mitre"></div>
+            </div>
+
+            <!-- 9. Defanged IOCs -->
+            <div class="panel" id="panel-defang" style="animation-delay:0.45s">
+                <div class="panel-header" onclick="togglePanel('defang')">
+                    <span class="panel-title"><span class="icon">🧯</span> Defanged IOCs (Safe for Sharing)</span>
+                    <span class="panel-toggle" id="toggle-defang">▼</span>
+                </div>
+                <div class="panel-body" id="body-defang"></div>
+            </div>
+
+            <!-- 10. Email Body Preview -->
+            <div class="panel" id="panel-body" style="animation-delay:0.5s">
+                <div class="panel-header" onclick="togglePanel('body')">
+                    <span class="panel-title"><span class="icon">📄</span> Email Body Preview</span>
+                    <span class="panel-toggle" id="toggle-body">▼</span>
+                </div>
+                <div class="panel-body" id="body-body"></div>
+            </div>
+
+            <!-- 11. Final Verdict -->
+            <div class="panel" id="panel-verdict" style="animation-delay:0.55s">
+                <div class="panel-header" onclick="togglePanel('verdict')">
+                    <span class="panel-title"><span class="icon">⚖️</span> Final Verdict &amp; Recommended Actions</span>
+                    <span class="panel-toggle" id="toggle-verdict">▼</span>
+                </div>
+                <div class="panel-body" id="body-verdict"></div>
+            </div>
+
+        </section>
+    </main>
+
+    <script src="/script.js"></script>
+</body>
+</html>

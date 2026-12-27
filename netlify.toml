@@ -1,0 +1,11 @@
+# Netlify configuration — hosts the static frontend only.
+# The Flask backend runs separately on Railway.
+
+[build]
+  publish = "static"
+
+# Redirect all routes to index.html (single-page app behaviour)
+[[redirects]]
+  from = "/*"
+  to   = "/index.html"
+  status = 200
